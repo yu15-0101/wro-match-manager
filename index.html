@@ -1,0 +1,1593 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>WRO 競技進行管理</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #f7f7f3;
+    --surface: #ffffff;
+    --surface2: #eef0e8;
+    --surface3: #f0f3ea;
+    --border: #e4e8dd;
+    --border2: #d8ddcd;
+    --accent: #8ba074;
+    --accent-dark: #6a7a5a;
+    --accent-light: #b4c09a;
+    --accent-soft: #d7ddc5;
+    --warn: #d4a574;
+    --warn-soft: #f5ead6;
+    --danger: #b87a7a;
+    --danger-soft: #f2dede;
+    --text: #3a3e36;
+    --text-sub: #6a6e62;
+    --muted: #95998d;
+    --font-display: 'Fraunces', 'Noto Serif JP', serif;
+    --font-body: 'Noto Sans JP', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html { touch-action: manipulation; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: 100%;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  input, textarea { user-select: text; -webkit-user-select: text; }
+
+  /* Background - subtle warm texture */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(circle at 20% 10%, rgba(139,160,116,0.04) 0%, transparent 40%),
+      radial-gradient(circle at 80% 80%, rgba(212,165,116,0.03) 0%, transparent 40%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app { position: relative; z-index: 1; }
+
+  /* ===== HEADER ===== */
+  header {
+    background: #ffffff;
+    border-bottom: 1px solid var(--border);
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 1px 12px rgba(139,160,116,0.08);
+    min-height: 62px;
+  }
+
+  .logo {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 26px;
+    letter-spacing: 0.05em;
+    color: var(--accent-dark);
+    flex-shrink: 0;
+  }
+  .logo span { color: var(--text); font-weight: 500; }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .time-display {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 20px;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+    min-width: 100px;
+    text-align: right;
+  }
+
+  .tab-nav {
+    display: flex;
+    gap: 4px;
+    background: var(--surface2);
+    border-radius: 12px;
+    padding: 4px;
+    border: 1px solid var(--border);
+  }
+
+  .tab-btn {
+    background: none;
+    border: none;
+    color: var(--text-sub);
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 600;
+    padding: 10px 22px;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    min-height: 40px;
+  }
+  .tab-btn.active {
+    background: #ffffff;
+    color: var(--accent-dark);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+  .tab-btn:active:not(.active) {
+    background: var(--border);
+  }
+
+  /* ===== MAIN ===== */
+  main {
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 16px 20px;
+  }
+
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ===== VIEWER PAGE ===== */
+  .viewer-header {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+  .viewer-title {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 38px;
+    letter-spacing: 0.08em;
+    color: var(--accent-dark);
+    line-height: 1.1;
+    font-style: italic;
+  }
+  .viewer-subtitle {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 6px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    font-weight: 500;
+  }
+
+  .courts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .court-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    overflow: hidden;
+    transition: all 0.25s ease;
+    box-shadow: 0 2px 14px rgba(106,122,90,0.06);
+  }
+  .court-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(106,122,90,0.1);
+  }
+
+  .court-header {
+    background: var(--surface2);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .court-name {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 18px;
+    letter-spacing: 0.1em;
+    color: var(--accent-dark);
+  }
+
+  .court-status-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 20px;
+    letter-spacing: 0.05em;
+  }
+  .badge-active { background: var(--accent); color: #ffffff; }
+  .badge-waiting { background: var(--warn-soft); color: #8a6a40; }
+  .badge-idle { background: var(--border); color: var(--muted); }
+
+  .court-body { padding: 18px 20px; }
+
+  .slot-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .slot-label.now { color: var(--accent-dark); }
+  .slot-label.next { color: var(--text-sub); }
+  .slot-label.upcoming { color: var(--muted); }
+
+  .team-display {
+    background: var(--surface3);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    border-left: 3px solid transparent;
+    transition: all 0.3s;
+  }
+  .team-display.now {
+    border-left-color: var(--accent);
+    background: #ffffff;
+    box-shadow: 0 2px 8px rgba(139,160,116,0.12);
+    animation: pulse-soft 2.5s ease-in-out infinite;
+  }
+  .team-display.next {
+    border-left-color: var(--accent-light);
+    background: var(--surface3);
+  }
+  .team-display.empty {
+    opacity: 0.5;
+    border-left-color: var(--border);
+    background: var(--surface2);
+  }
+
+  @keyframes pulse-soft {
+    0%, 100% { box-shadow: 0 2px 8px rgba(139,160,116,0.12); }
+    50% { box-shadow: 0 2px 16px rgba(139,160,116,0.25); }
+  }
+
+  .team-name {
+    font-weight: 600;
+    font-size: 15px;
+    color: var(--text);
+  }
+  .team-meta {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+  .team-number {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 16px;
+    color: var(--accent-dark);
+    margin-right: 8px;
+  }
+
+  .fav-indicator {
+    display: inline-block;
+    width: 7px; height: 7px;
+    background: var(--warn);
+    border-radius: 50%;
+    margin-left: 8px;
+    box-shadow: 0 0 6px rgba(212,165,116,0.6);
+    animation: blink 1.5s ease-in-out infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* Watch list */
+  .watch-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 22px;
+    box-shadow: 0 2px 14px rgba(106,122,90,0.06);
+  }
+  .section-title {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 20px;
+    letter-spacing: 0.03em;
+    color: var(--text);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .watch-search {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px;
+    align-items: stretch;
+  }
+  .watch-search select {
+    flex: 1 1 0;
+    min-width: 0;
+    background: #ffffff;
+    border: 1.5px solid var(--border2);
+    color: var(--text);
+    padding: 12px 14px;
+    border-radius: 12px;
+    font-family: var(--font-body);
+    font-size: 15px;
+    min-height: 46px;
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3e%3cpath d='M1 1.5L6 6.5L11 1.5' stroke='%2395998d' stroke-width='2'/%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    padding-right: 32px;
+    text-overflow: ellipsis;
+  }
+  .watch-search select:focus { outline: none; border-color: var(--accent); }
+  .watch-search .btn { flex-shrink: 0; }
+
+  .btn {
+    background: #ffffff;
+    border: 1.5px solid var(--border2);
+    color: var(--text);
+    padding: 12px 22px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 600;
+    transition: all 0.15s;
+    white-space: nowrap;
+    min-height: 46px;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn:hover { border-color: var(--accent); color: var(--accent-dark); background: var(--surface3); }
+  .btn.danger { border-color: var(--danger); color: var(--danger); }
+  .btn.danger:hover { background: var(--danger-soft); color: var(--danger); }
+  .btn.success { border-color: var(--accent); color: var(--accent-dark); }
+  .btn.success:hover { background: var(--accent); color: #ffffff; }
+  .btn.primary { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+  .btn.primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); color: #ffffff; }
+  .btn.sm { padding: 8px 14px; font-size: 13px; min-height: 36px; border-radius: 10px; }
+
+  .watched-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .watched-tag {
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 8px 16px;
+    font-size: 13px;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .watched-tag .remove {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 18px;
+    line-height: 1;
+    transition: color 0.2s;
+  }
+  .watched-tag .remove:hover { color: var(--danger); }
+
+  /* ===== ADMIN PAGE ===== */
+  .admin-layout {
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+
+  /* iPad portrait fallback */
+  @media (max-width: 820px) {
+    .admin-layout { grid-template-columns: 1fr; }
+    .courts-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  @media (max-width: 600px) {
+    .courts-grid { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 22px;
+    box-shadow: 0 2px 14px rgba(106,122,90,0.06);
+  }
+
+  .form-group { margin-bottom: 14px; }
+  .form-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-sub);
+    margin-bottom: 6px;
+  }
+  .form-input {
+    width: 100%;
+    background: #ffffff;
+    border: 1.5px solid var(--border2);
+    color: var(--text);
+    padding: 12px 14px;
+    border-radius: 12px;
+    font-family: var(--font-body);
+    font-size: 16px;
+    transition: border-color 0.2s;
+    min-height: 46px;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .form-input::placeholder { color: var(--muted); }
+  .form-input:focus { outline: none; border-color: var(--accent); background: var(--surface3); }
+  .form-row { display: flex; gap: 10px; }
+  .form-row .form-group { flex: 1; }
+
+  .team-list {
+    max-height: 380px;
+    overflow-y: auto;
+    margin-top: 12px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  .team-list-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    margin-bottom: 8px;
+    background: var(--surface3);
+    transition: all 0.15s;
+    min-height: 56px;
+  }
+  .team-list-item:hover { border-color: var(--accent); background: #ffffff; }
+  .team-list-info { flex: 1; min-width: 0; }
+  .team-list-name { font-weight: 600; font-size: 15px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .team-list-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+  /* Court management */
+  .courts-admin-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 14px;
+  }
+
+  .court-admin-card {
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px;
+  }
+  .court-admin-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .court-admin-name {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 18px;
+    letter-spacing: 0.08em;
+    color: var(--accent-dark);
+  }
+
+  .queue-slot {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .queue-slot.active-slot { border-color: var(--green); background: rgba(0,230,118,0.05); }
+  .queue-slot-label { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; min-width: 36px; }
+  .queue-slot-label.now { color: var(--green); }
+  .queue-slot-label.next { color: var(--yellow); }
+  .queue-slot-team { flex: 1; font-size: 13px; font-weight: 600; }
+  .queue-slot-team.empty { color: var(--muted); font-style: italic; font-weight: 400; }
+
+  .advance-btn {
+    width: 100%;
+    margin-top: 14px;
+    background: var(--accent);
+    border: 2px solid var(--accent);
+    color: #ffffff;
+    padding: 16px;
+    border-radius: 14px;
+    cursor: pointer;
+    font-family: var(--font-body);
+    font-weight: 700;
+    font-size: 15px;
+    transition: all 0.15s;
+    letter-spacing: 0.05em;
+    min-height: 56px;
+    box-shadow: 0 2px 8px rgba(139,160,116,0.2);
+  }
+  .advance-btn:active:not(:disabled) {
+    transform: scale(0.97);
+    background: var(--accent-dark);
+    border-color: var(--accent-dark);
+  }
+  .advance-btn:hover:not(:disabled) {
+    background: var(--accent-dark);
+    border-color: var(--accent-dark);
+    box-shadow: 0 4px 12px rgba(106,122,90,0.25);
+  }
+  .advance-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    background: var(--border);
+    border-color: var(--border);
+    color: var(--muted);
+    box-shadow: none;
+  }
+
+  /* Queue management */
+  .queue-manage {
+    margin-top: 12px;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  /* Court count selector */
+  .court-count-control {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    background: var(--surface3);
+    padding: 14px 18px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+  }
+  .court-count-label { font-size: 14px; color: var(--text-sub); font-weight: 600; flex: 1; }
+  .count-btn {
+    background: #ffffff;
+    border: 1.5px solid var(--border2);
+    color: var(--text);
+    width: 44px; height: 44px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-size: 22px;
+    font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+  }
+  .count-btn:active { transform: scale(0.92); }
+  .count-btn:hover { border-color: var(--accent); color: var(--accent-dark); background: var(--surface3); }
+  .count-display {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 32px;
+    color: var(--accent-dark);
+    min-width: 48px;
+    text-align: center;
+  }
+
+  /* Notification toast */
+  .toast-container {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .toast {
+    background: #ffffff;
+    border: 1px solid var(--accent);
+    border-left: 4px solid var(--accent);
+    border-radius: 14px;
+    padding: 14px 20px;
+    max-width: 340px;
+    box-shadow: 0 10px 30px rgba(106,122,90,0.2);
+    animation: slideIn 0.3s ease;
+  }
+  @keyframes slideIn {
+    from { transform: translateX(100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+  .toast-title { font-weight: 700; font-size: 13px; color: var(--accent-dark); margin-bottom: 4px; }
+  .toast-body { font-size: 13px; color: var(--text); }
+
+  /* Drag over */
+  .drag-over { border-color: var(--accent) !important; background: var(--surface3) !important; }
+
+  /* Empty state */
+  .empty-state { text-align: center; color: var(--muted); padding: 28px 16px; font-size: 13px; font-style: italic; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+  .info-text { font-size: 12px; color: var(--text-sub); line-height: 1.7; }
+  .info-text strong { color: var(--accent-dark); font-weight: 600; }
+
+  /* Queue add UI */
+  .queue-add {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+    align-items: stretch;
+  }
+  .queue-add select {
+    flex: 1 1 0;
+    min-width: 0;             /* flexboxでtext-overflowさせるために必須 */
+    background: #ffffff;
+    border: 1.5px solid var(--border2);
+    color: var(--text);
+    padding: 12px 14px;
+    border-radius: 12px;
+    font-family: var(--font-body);
+    font-size: 15px;
+    min-height: 46px;
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3e%3cpath d='M1 1.5L6 6.5L11 1.5' stroke='%2395998d' stroke-width='2'/%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    padding-right: 32px;
+    text-overflow: ellipsis;
+  }
+  .queue-add select:focus { outline: none; border-color: var(--accent); }
+  .queue-add .btn { flex-shrink: 0; padding: 8px 14px; }
+
+  .queue-full-list {
+    margin-top: 10px;
+  }
+  .q-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    margin-bottom: 6px;
+    background: #ffffff;
+    font-size: 14px;
+    min-height: 48px;
+    color: var(--text);
+  }
+  .q-item.q-now { border-color: var(--accent); color: var(--accent-dark); font-weight: 700; background: var(--surface3); box-shadow: 0 2px 6px rgba(139,160,116,0.15); }
+  .q-item.q-next { border-color: var(--accent-light); color: var(--text); background: #ffffff; }
+  .q-idx { font-size: 13px; color: var(--muted); min-width: 24px; font-weight: 700; flex-shrink: 0; }
+  .q-name { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .q-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .q-btn {
+    background: #ffffff;
+    border: 1.5px solid var(--border2);
+    color: var(--text-sub);
+    width: 40px; height: 40px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+  }
+  .q-btn:active { transform: scale(0.92); }
+  .q-btn:hover { border-color: var(--accent); color: var(--accent-dark); background: var(--surface3); }
+  .q-btn.del:hover { border-color: var(--danger); color: var(--danger); background: var(--danger-soft); }
+
+  /* Excel upload */
+  .excel-upload-area {
+    border: 2px dashed var(--border2);
+    border-radius: 16px;
+    padding: 28px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-bottom: 14px;
+    background: var(--surface3);
+    position: relative;
+    min-height: 120px;
+  }
+  .excel-upload-area:active,
+  .excel-upload-area:hover,
+  .excel-upload-area.drag-over {
+    border-color: var(--accent);
+    background: #ffffff;
+  }
+  .excel-upload-area input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .upload-icon { margin-bottom: 10px; display: flex; justify-content: center; }
+  .upload-label { font-size: 14px; font-weight: 700; color: var(--accent-dark); }
+  .upload-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  .upload-preview {
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 14px;
+    display: none;
+  }
+  .upload-preview.show { display: block; }
+  .preview-title { font-size: 11px; font-weight: 700; color: var(--text-sub); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 10px; }
+  .preview-row {
+    display: flex; gap: 6px; align-items: center;
+    padding: 7px 8px; border-radius: 6px;
+    font-size: 13px; border-bottom: 1px solid var(--border);
+  }
+  .preview-row:last-child { border-bottom: none; }
+  .preview-num { color: var(--accent-dark); min-width: 50px; font-weight: 700; }
+  .preview-name { flex: 1; font-weight: 600; color: var(--text); }
+  .preview-school { color: var(--muted); font-size: 11px; }
+  .preview-new { background: var(--accent-soft); border: 1px solid var(--accent-light); border-radius: 4px; padding: 2px 8px; font-size: 10px; color: var(--accent-dark); font-weight: 600; }
+  .preview-dup { background: var(--warn-soft); border: 1px solid #e5c89a; border-radius: 4px; padding: 2px 8px; font-size: 10px; color: #8a6a40; font-weight: 600; }
+
+  .tab-mini {
+    display: flex; gap: 4px; margin-bottom: 16px;
+    background: var(--surface3); border-radius: 12px; padding: 4px; border: 1px solid var(--border);
+  }
+  .tab-mini-btn {
+    flex: 1; background: none; border: none; color: var(--text-sub);
+    font-family: var(--font-body); font-size: 13px; font-weight: 600;
+    padding: 10px; border-radius: 9px; cursor: pointer; transition: all 0.2s;
+    min-height: 40px;
+  }
+  .tab-mini-btn.active { background: #ffffff; color: var(--accent-dark); box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">WRO <span>TOKYO</span></div>
+    <nav class="tab-nav">
+      <button class="tab-btn active" onclick="showPage('viewer')">競技状況</button>
+      <button class="tab-btn" onclick="showPage('admin')">運営管理</button>
+    </nav>
+    <div class="header-right">
+      <div class="time-display" id="clock">--:--:--</div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ===== VIEWER PAGE ===== -->
+    <div id="page-viewer" class="page active">
+      <div class="viewer-header">
+        <div class="viewer-title">LIVE SCHEDULE</div>
+        <div class="viewer-subtitle">競技進行状況 — リアルタイム更新</div>
+      </div>
+      <div class="courts-grid" id="viewer-courts"></div>
+
+      <div class="watch-section">
+        <div class="section-title">ウォッチリスト</div>
+        <p class="info-text" style="margin-bottom:12px">応援するチームを登録すると、次の出番が来たときに通知します。</p>
+        <div class="watch-search">
+          <select id="watch-select">
+            <option value="">— チームを選択 —</option>
+          </select>
+          <button class="btn" onclick="addWatch()">＋ 登録</button>
+        </div>
+        <div class="watched-list" id="watched-list">
+          <div class="empty-state">まだ登録されていません</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== ADMIN PAGE ===== -->
+    <div id="page-admin" class="page">
+      <div class="admin-layout">
+        <!-- Left: Team registration -->
+        <div>
+          <div class="panel">
+            <div class="section-title">チーム登録</div>
+            <div class="tab-mini">
+              <button class="tab-mini-btn active" id="reg-tab-manual" onclick="switchRegTab('manual')">手動で登録</button>
+              <button class="tab-mini-btn" id="reg-tab-excel" onclick="switchRegTab('excel')">Excelから一括登録</button>
+            </div>
+
+            <!-- 手動入力 -->
+            <div id="reg-manual">
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">番号</label>
+                  <input class="form-input" id="inp-number" placeholder="例: A-01" />
+                </div>
+                <div class="form-group" style="flex:2">
+                  <label class="form-label">チーム名</label>
+                  <input class="form-input" id="inp-name" placeholder="例: ロボットキングス" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">学校名</label>
+                <input class="form-input" id="inp-school" placeholder="例: ○○小学校" />
+              </div>
+              <button class="btn primary" style="width:100%" onclick="addTeam()">チームを登録</button>
+            </div>
+
+            <!-- Excelアップロード -->
+            <div id="reg-excel" style="display:none">
+              <div class="excel-upload-area" id="drop-zone"
+                ondragover="event.preventDefault();this.classList.add('drag-over')"
+                ondragleave="this.classList.remove('drag-over')"
+                ondrop="handleDrop(event)">
+                <input type="file" accept=".xlsx,.xls" onchange="handleExcelFile(this.files[0])">
+                <div class="upload-icon">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent-dark)"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                </div>
+                <div class="upload-label">クリックまたはドラッグ＆ドロップ</div>
+                <div class="upload-sub">.xlsx / .xls ファイルに対応</div>
+              </div>
+              <div class="upload-preview" id="upload-preview">
+                <div class="preview-title">プレビュー（確認してから登録）</div>
+                <div id="preview-list"></div>
+                <div style="display:flex;gap:8px;margin-top:12px">
+                  <button class="btn success" style="flex:1" onclick="confirmImport()">✅ 登録する</button>
+                  <button class="btn danger sm" onclick="cancelImport()">キャンセル</button>
+                </div>
+              </div>
+              <p class="info-text" style="margin-top:10px">
+                テンプレートExcelを使うと列の順番が自動認識されます。<br>
+                列順：<strong style="color:var(--accent-dark)">番号 / チーム名 / 学校名 / 備考</strong>
+              </p>
+            </div>
+
+            <div class="divider"></div>
+            <div class="section-title" style="font-size:16px">登録チーム一覧</div>
+            <div class="team-list" id="team-list">
+              <div class="empty-state">チームが登録されていません</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Court management -->
+        <div>
+          <div class="panel">
+            <div class="section-title">コート管理</div>
+            <div class="court-count-control">
+              <span class="court-count-label">使用コート数</span>
+              <button class="count-btn" onclick="changeCourts(-1)">−</button>
+              <span class="count-display" id="court-count-display">2</span>
+              <button class="count-btn" onclick="changeCourts(1)">＋</button>
+            </div>
+            <div class="courts-admin-grid" id="admin-courts"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="toast-container" id="toasts"></div>
+
+  <!-- 接続ステータス表示 -->
+  <div id="sync-status" style="position:fixed;bottom:16px;left:16px;z-index:9998;background:#ffffff;border:1px solid var(--border);border-radius:20px;padding:8px 16px;font-size:12px;color:var(--text-sub);box-shadow:0 2px 10px rgba(0,0,0,0.05);display:flex;align-items:center;gap:8px;transition:all 0.3s">
+    <span id="sync-dot" style="width:8px;height:8px;border-radius:50%;background:#95998d;transition:all 0.3s"></span>
+    <span id="sync-text">接続中...</span>
+  </div>
+</div>
+
+<script type="module">
+// ===== FIREBASE SETUP =====
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import {
+  getFirestore, doc, getDoc, setDoc, onSnapshot,
+  enableIndexedDbPersistence, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCUt-TIlnCGTzbDbwlmtpkUQWWJ4m-hCbQ",
+  authDomain: "wro-tokyo-match.firebaseapp.com",
+  projectId: "wro-tokyo-match",
+  storageBucket: "wro-tokyo-match.firebasestorage.app",
+  messagingSenderId: "669848473275",
+  appId: "1:669848473275:web:489d88b9cac582ff1e639e"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+// オフライン対応（キャッシュ）
+enableIndexedDbPersistence(db).catch(()=>{});
+
+const STATE_DOC = doc(db, "wro-state", "main");
+
+// ===== ADMIN MODE DETECTION =====
+const urlParams = new URLSearchParams(window.location.search);
+const adminKey = urlParams.get('admin');
+const ADMIN_SECRET = 'wHl63VudKI_AGnYjhPDlcA'; // ←運営キーワード（外部漏洩不可）
+const isAdmin = adminKey === ADMIN_SECRET;
+
+// 一般観覧者には運営管理タブを隠す
+if (!isAdmin) {
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    if (btn.textContent.includes('運営管理')) btn.style.display = 'none';
+  });
+}
+
+// ===== SYNC STATUS UI =====
+function setSyncStatus(status) {
+  const dot = document.getElementById('sync-dot');
+  const text = document.getElementById('sync-text');
+  const colors = {
+    connecting: ['#d4a574', '接続中...'],
+    synced:     ['#8ba074', isAdmin ? '同期中（運営モード）' : '同期中（観覧モード）'],
+    offline:    ['#b87a7a', 'オフライン'],
+    saving:     ['#d4a574', '保存中...']
+  };
+  const [color, label] = colors[status] || colors.connecting;
+  dot.style.background = color;
+  text.textContent = label;
+}
+window.setSyncStatus = setSyncStatus;
+
+// ===== EXCEL IMPORT =====
+let importPreviewData = [];
+
+function switchRegTab(tab) {
+  document.getElementById('reg-manual').style.display = tab === 'manual' ? '' : 'none';
+  document.getElementById('reg-excel').style.display = tab === 'excel' ? '' : 'none';
+  document.getElementById('reg-tab-manual').classList.toggle('active', tab === 'manual');
+  document.getElementById('reg-tab-excel').classList.toggle('active', tab === 'excel');
+  if (tab !== 'excel') cancelImport();
+}
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) handleExcelFile(file);
+}
+
+function handleExcelFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      // シート名「チーム登録」を優先、なければ最初のシート
+      const sheetName = wb.SheetNames.includes('チーム登録') ? 'チーム登録' : wb.SheetNames[0];
+      const ws = wb.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+      if (rows.length < 2) { showToast('エラー', 'データが見つかりません', true); return; }
+
+      // ヘッダー行を解析して列インデックスを特定
+      const header = rows[0].map(h => String(h).trim());
+      const colIdx = {
+        number: findCol(header, ['番号', 'number', 'no', 'チーム番号']),
+        name:   findCol(header, ['チーム名', 'name', 'team', 'チーム']),
+        school: findCol(header, ['学校名', 'school', '学校', '所属']),
+        note:   findCol(header, ['備考', 'note', 'memo', 'メモ']),
+      };
+      // チーム名列が見つからない場合はフォールバック（1列目=番号, 2列目=名前）
+      if (colIdx.name === -1) { colIdx.number = 0; colIdx.name = 1; colIdx.school = 2; }
+
+      importPreviewData = [];
+      for (let i = 1; i < rows.length; i++) {
+        const row = rows[i];
+        const name = String(row[colIdx.name] ?? '').trim();
+        if (!name) continue;
+        const number = colIdx.number >= 0 ? String(row[colIdx.number] ?? '').trim() : '';
+        const school = colIdx.school >= 0 ? String(row[colIdx.school] ?? '').trim() : '';
+        importPreviewData.push({ number, name, school });
+      }
+
+      if (importPreviewData.length === 0) { showToast('エラー', 'チームデータが見つかりません', true); return; }
+      showImportPreview();
+    } catch(err) {
+      showToast('エラー', 'ファイルの読み込みに失敗しました', true);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function findCol(headers, candidates) {
+  for (const c of candidates) {
+    const idx = headers.findIndex(h => h.toLowerCase().includes(c.toLowerCase()));
+    if (idx >= 0) return idx;
+  }
+  return -1;
+}
+
+function showImportPreview() {
+  const preview = document.getElementById('upload-preview');
+  const list = document.getElementById('preview-list');
+  preview.classList.add('show');
+
+  list.innerHTML = importPreviewData.map(t => {
+    const isDup = state.teams.some(existing =>
+      existing.name === t.name || (t.number && existing.number === t.number)
+    );
+    const badge = isDup
+      ? '<span class="preview-dup">上書き</span>'
+      : '<span class="preview-new">新規</span>';
+    return `<div class="preview-row">
+      <span class="preview-num">${t.number || '—'}</span>
+      <span class="preview-name">${t.name}</span>
+      <span class="preview-school">${t.school || ''}</span>
+      ${badge}
+    </div>`;
+  }).join('');
+}
+
+function confirmImport() {
+  let added = 0, updated = 0;
+  importPreviewData.forEach(t => {
+    const dupIdx = state.teams.findIndex(e =>
+      e.name === t.name || (t.number && e.number === t.number)
+    );
+    if (dupIdx >= 0) {
+      state.teams[dupIdx] = { ...state.teams[dupIdx], ...t };
+      updated++;
+    } else {
+      state.teams.push({ id: Date.now() + added, ...t });
+      added++;
+    }
+  });
+  saveState();
+  render();
+  cancelImport();
+  showToast('インポート完了', `新規 ${added}件 追加、${updated}件 更新しました`);
+}
+
+function cancelImport() {
+  importPreviewData = [];
+  document.getElementById('upload-preview').classList.remove('show');
+  document.getElementById('preview-list').innerHTML = '';
+}
+
+// ===== STATE =====
+let state = {
+  teams: [],
+  courts: [],
+  courtCount: 2,
+  watchList: [],
+  notifiedTeams: new Set()
+};
+
+// ===== STATE SYNC (Firestore + localStorage) =====
+// state.teams/courts/courtCount はFirestore同期
+// state.watchList は各端末ローカル（保護者個別の設定）
+let isApplyingRemote = false;  // リモート反映中のローカル書き戻しを防ぐフラグ
+let saveTimer = null;
+
+// ローカル保存（watchListとFirestore失敗時のバックアップ）
+function saveLocal() {
+  localStorage.setItem('wro-state', JSON.stringify({
+    teams: state.teams,
+    courts: state.courts,
+    courtCount: state.courtCount,
+    watchList: state.watchList
+  }));
+}
+
+// ローカル読み込み（起動時の表示用・Firestore読み込み前）
+function loadLocal() {
+  const saved = localStorage.getItem('wro-state');
+  if (saved) {
+    try {
+      const parsed = JSON.parse(saved);
+      state.teams = parsed.teams || [];
+      state.courts = parsed.courts || [];
+      state.courtCount = parsed.courtCount || 2;
+      state.watchList = parsed.watchList || [];
+    } catch(e){}
+  }
+  while (state.courts.length < state.courtCount) {
+    state.courts.push({ queue: [], currentIndex: -1 });
+  }
+}
+
+// Firestoreへの書き込み（運営モードのみ、デバウンス付き）
+function saveState() {
+  saveLocal();
+  if (isApplyingRemote) return;     // リモート反映中はスルー
+  if (!isAdmin) return;             // 観覧者は書き込まない
+  setSyncStatus('saving');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      await setDoc(STATE_DOC, {
+        teams: state.teams,
+        courts: state.courts,
+        courtCount: state.courtCount,
+        updatedAt: serverTimestamp(),
+        adminToken: ADMIN_SECRET  // ルール側でチェック
+      });
+      setSyncStatus('synced');
+    } catch(e) {
+      console.error(e);
+      setSyncStatus('offline');
+      showToast('同期エラー', '保存に失敗しました。ネットワークを確認してください', true);
+    }
+  }, 400);  // 400ms デバウンス
+}
+
+// Firestoreからリアルタイム受信
+function startRealtimeSync() {
+  setSyncStatus('connecting');
+  onSnapshot(STATE_DOC, (snap) => {
+    if (!snap.exists()) {
+      // 初回：運営モードなら初期ドキュメント作成
+      if (isAdmin) saveState();
+      setSyncStatus('synced');
+      return;
+    }
+    const data = snap.data();
+    isApplyingRemote = true;
+    state.teams = data.teams || [];
+    state.courts = data.courts || [];
+    state.courtCount = data.courtCount || 2;
+    while (state.courts.length < state.courtCount) {
+      state.courts.push({ queue: [], currentIndex: -1 });
+    }
+    isApplyingRemote = false;
+    saveLocal();  // ローカルバックアップ
+    if (document.getElementById('court-count-display')) {
+      document.getElementById('court-count-display').textContent = state.courtCount;
+    }
+    checkWatchNotifications();
+    render();
+    setSyncStatus('synced');
+  }, (err) => {
+    console.error(err);
+    setSyncStatus('offline');
+  });
+}
+
+// ===== CLOCK =====
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('ja-JP', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ===== PAGES =====
+function showPage(page) {
+  // 観覧者は管理ページにアクセス不可
+  if (page === 'admin' && !isAdmin) {
+    showToast('アクセス不可', '運営モードでログインしてください', true);
+    return;
+  }
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  event.target.classList.add('active');
+  render();
+}
+
+// ===== TEAMS =====
+function addTeam() {
+  const number = document.getElementById('inp-number').value.trim();
+  const name = document.getElementById('inp-name').value.trim();
+  const school = document.getElementById('inp-school').value.trim();
+  if (!name) { showToast('エラー', 'チーム名を入力してください', true); return; }
+  state.teams.push({ id: Date.now(), number, name, school });
+  document.getElementById('inp-number').value = '';
+  document.getElementById('inp-name').value = '';
+  document.getElementById('inp-school').value = '';
+  saveState();
+  render();
+  showToast('登録完了', `「${name}」を登録しました`);
+}
+
+function removeTeam(id) {
+  state.teams = state.teams.filter(t => t.id !== id);
+  // Remove from all court queues
+  state.courts.forEach(court => {
+    court.queue = court.queue.filter(tid => tid !== id);
+    if (court.currentIndex >= court.queue.length) court.currentIndex = court.queue.length - 1;
+  });
+  state.watchList = state.watchList.filter(tid => tid !== id);
+  saveState();
+  render();
+}
+
+function getTeam(id) {
+  return state.teams.find(t => Number(t.id) === Number(id));
+}
+
+function teamLabel(id) {
+  const t = getTeam(id);
+  if (!t) return '(不明)';
+  return t.number ? `[${t.number}] ${t.name}` : t.name;
+}
+
+// ===== COURTS =====
+function changeCourts(delta) {
+  const newCount = Math.max(1, Math.min(9, state.courtCount + delta));
+  if (newCount === state.courtCount) return;
+  state.courtCount = newCount;
+  while (state.courts.length < state.courtCount) {
+    state.courts.push({ queue: [], currentIndex: -1 });
+  }
+  document.getElementById('court-count-display').textContent = state.courtCount;
+  saveState();
+  render();
+}
+
+function advance(courtIdx) {
+  const court = state.courts[courtIdx];
+  if (court.currentIndex + 1 < court.queue.length) {
+    court.currentIndex++;
+    saveState();
+    checkWatchNotifications();
+    render();
+  }
+}
+
+function addToQueue(courtIdx) {
+  const sel = document.getElementById(`queue-add-${courtIdx}`);
+  const teamId = Number(sel.value);
+  if (!teamId) return;
+  state.courts[courtIdx].queue.push(teamId);
+  if (state.courts[courtIdx].currentIndex === -1 && state.courts[courtIdx].queue.length > 0) {
+    state.courts[courtIdx].currentIndex = 0;
+  }
+  saveState();
+  render();
+}
+
+function removeFromQueue(courtIdx, queuePos) {
+  const court = state.courts[courtIdx];
+  court.queue.splice(queuePos, 1);
+  if (court.currentIndex >= court.queue.length) {
+    court.currentIndex = court.queue.length - 1;
+  }
+  saveState();
+  render();
+}
+
+function moveUp(courtIdx, queuePos) {
+  if (queuePos === 0) return;
+  const q = state.courts[courtIdx].queue;
+  [q[queuePos-1], q[queuePos]] = [q[queuePos], q[queuePos-1]];
+  saveState();
+  render();
+}
+
+function moveDown(courtIdx, queuePos) {
+  const q = state.courts[courtIdx].queue;
+  if (queuePos >= q.length - 1) return;
+  [q[queuePos], q[queuePos+1]] = [q[queuePos+1], q[queuePos]];
+  saveState();
+  render();
+}
+
+// ===== WATCH =====
+function addWatch() {
+  const sel = document.getElementById('watch-select');
+  const id = Number(sel.value);
+  if (!id) return;
+  if (!state.watchList.includes(id)) {
+    state.watchList.push(id);
+    saveLocal();  // watchListは端末ローカルのみ保存
+    render();
+    showToast('登録', `「${getTeam(id)?.name}」をウォッチリストに追加しました`);
+  }
+  sel.value = '';
+}
+
+function removeWatch(id) {
+  state.watchList = state.watchList.filter(w => w !== id);
+  saveLocal();
+  render();
+}
+
+function checkWatchNotifications() {
+  state.watchList.forEach(watchId => {
+    state.courts.forEach((court, ci) => {
+      const nowId = court.queue[court.currentIndex];
+      const nextId = court.queue[court.currentIndex + 1];
+
+      if (nextId === watchId && !state.notifiedTeams.has(`next-${watchId}-${ci}`)) {
+        state.notifiedTeams.add(`next-${watchId}-${ci}`);
+        const team = getTeam(watchId);
+        showToast(`もうすぐ出番`, `「${team?.name}」がコート${ci+1}で次の競技です`, false, true);
+        browserNotify(`もうすぐ出番`, `「${team?.name}」がコート${ci+1}で次の競技です`);
+      }
+      if (nowId === watchId && !state.notifiedTeams.has(`now-${watchId}-${ci}`)) {
+        state.notifiedTeams.add(`now-${watchId}-${ci}`);
+        const team = getTeam(watchId);
+        showToast(`競技開始`, `「${team?.name}」がコート${ci+1}で競技中です`, false, true);
+        browserNotify(`競技開始`, `「${team?.name}」がコート${ci+1}で競技中です`);
+      }
+    });
+  });
+}
+
+function browserNotify(title, body) {
+  if ('Notification' in window && Notification.permission === 'granted') {
+    new Notification(title, { body, icon: '' });
+  } else if ('Notification' in window && Notification.permission !== 'denied') {
+    Notification.requestPermission().then(p => {
+      if (p === 'granted') new Notification(title, { body });
+    });
+  }
+}
+
+// ===== TOAST =====
+function showToast(title, body, isError = false, isAlert = false) {
+  const container = document.getElementById('toasts');
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  if (isAlert) toast.style.borderColor = 'var(--accent2)';
+  if (isError) toast.style.borderColor = 'var(--red)';
+  toast.innerHTML = `<div class="toast-title">${title}</div><div class="toast-body">${body}</div>`;
+  container.appendChild(toast);
+  setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity 0.5s'; setTimeout(() => toast.remove(), 500); }, 3500);
+}
+
+// ===== RENDER =====
+function render() {
+  renderViewerCourts();
+  renderWatchSelect();
+  renderWatchedList();
+  renderAdminCourts();
+  renderTeamList();
+}
+
+function renderViewerCourts() {
+  const container = document.getElementById('viewer-courts');
+  if (state.courtCount === 0) { container.innerHTML = '<div class="empty-state">コートが設定されていません</div>'; return; }
+
+  container.innerHTML = '';
+  for (let i = 0; i < state.courtCount; i++) {
+    const court = state.courts[i] || { queue: [], currentIndex: -1 };
+    const nowId = court.queue[court.currentIndex];
+    const nextId = court.queue[court.currentIndex + 1];
+    const nowTeam = getTeam(nowId);
+    const nextTeam = getTeam(nextId);
+    const isActive = !!nowTeam;
+
+    const badge = isActive
+      ? `<span class="court-status-badge badge-active">競技中</span>`
+      : `<span class="court-status-badge badge-idle">待機中</span>`;
+
+    const nowBlock = nowTeam
+      ? `<div class="team-display now">
+          <div><span class="team-number">${nowTeam.number || '#'}</span>
+          <span class="team-name">${nowTeam.name}${state.watchList.includes(nowId) ? '<span class="fav-indicator"></span>' : ''}</span></div>
+          <div class="team-meta">${nowTeam.school || ''}</div>
+        </div>`
+      : `<div class="team-display empty"><div class="team-name">— 未設定 —</div></div>`;
+
+    const nextBlock = nextTeam
+      ? `<div class="team-display next">
+          <div><span class="team-number">${nextTeam.number || '#'}</span>
+          <span class="team-name">${nextTeam.name}${state.watchList.includes(nextId) ? '<span class="fav-indicator"></span>' : ''}</span></div>
+          <div class="team-meta">${nextTeam.school || ''}</div>
+        </div>`
+      : `<div class="team-display empty"><div class="team-name">— 未定 —</div></div>`;
+
+    // Upcoming (2 teams after next)
+    let upcomingHtml = '';
+    for (let u = 2; u <= 3; u++) {
+      const uid = court.queue[court.currentIndex + u];
+      const ut = getTeam(uid);
+      if (ut) {
+        upcomingHtml += `<div style="font-size:12px;color:var(--text-sub);padding:6px 0;border-bottom:1px solid var(--border)">
+          <span style="color:var(--muted);margin-right:6px">${court.currentIndex + u + 1}.</span>
+          ${ut.number ? `<span style="color:var(--accent-dark);margin-right:4px;font-weight:600">${ut.number}</span>` : ''}
+          ${ut.name}
+        </div>`;
+      }
+    }
+
+    container.innerHTML += `
+      <div class="court-card">
+        <div class="court-header">
+          <div class="court-name">COURT ${i + 1}</div>
+          ${badge}
+        </div>
+        <div class="court-body">
+          <div class="slot-label now">— 現在競技中 —</div>
+          ${nowBlock}
+          <div class="slot-label next">次の競技</div>
+          ${nextBlock}
+          ${upcomingHtml ? `<div class="slot-label upcoming" style="margin-top:8px">以降の予定</div>${upcomingHtml}` : ''}
+        </div>
+      </div>`;
+  }
+}
+
+function renderWatchSelect() {
+  const sel = document.getElementById('watch-select');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">— チームを選択 —</option>';
+  state.teams.forEach(t => {
+    const opt = document.createElement('option');
+    opt.value = t.id;
+    opt.textContent = (t.number ? `[${t.number}] ` : '') + t.name + (t.school ? ` (${t.school})` : '');
+    sel.appendChild(opt);
+  });
+  sel.value = cur;
+}
+
+function renderWatchedList() {
+  const container = document.getElementById('watched-list');
+  if (state.watchList.length === 0) {
+    container.innerHTML = '<div class="empty-state">まだ登録されていません</div>';
+    return;
+  }
+  container.innerHTML = state.watchList.map(id => {
+    const t = getTeam(id);
+    if (!t) return '';
+    return `<div class="watched-tag">
+      <span><span style="display:inline-block;width:6px;height:6px;background:var(--warn);border-radius:50%;margin-right:8px;vertical-align:middle"></span>${t.number ? `[${t.number}] ` : ''}${t.name}</span>
+      <span class="remove" onclick="removeWatch(${id})">✕</span>
+    </div>`;
+  }).join('');
+}
+
+function renderTeamList() {
+  const container = document.getElementById('team-list');
+  if (state.teams.length === 0) {
+    container.innerHTML = '<div class="empty-state">チームが登録されていません</div>';
+    return;
+  }
+  container.innerHTML = state.teams.map(t => `
+    <div class="team-list-item">
+      <div class="team-list-info">
+        <div class="team-list-name">${t.number ? `<span style="color:var(--accent-dark);margin-right:6px;font-weight:700">${t.number}</span>` : ''}${t.name}</div>
+        <div class="team-list-sub">${t.school || '学校名未設定'}</div>
+      </div>
+      <button class="btn danger sm" onclick="removeTeam(${t.id})">削除</button>
+    </div>
+  `).join('');
+}
+
+function renderAdminCourts() {
+  const container = document.getElementById('admin-courts');
+  container.innerHTML = '';
+
+  for (let i = 0; i < state.courtCount; i++) {
+    const court = state.courts[i] || { queue: [], currentIndex: -1 };
+    const nowIdx = court.currentIndex;
+    const nextIdx = court.currentIndex + 1;
+    const canAdvance = nextIdx < court.queue.length;
+
+    // Queue items
+    const qItems = court.queue.map((tid, qi) => {
+      const t = getTeam(tid);
+      const isNow = qi === nowIdx;
+      const isNext = qi === nextIdx;
+      const cls = isNow ? 'q-now' : isNext ? 'q-next' : '';
+      const prefix = isNow ? '●' : isNext ? '○' : `${qi + 1}`;
+      return `<div class="q-item ${cls}">
+        <span class="q-idx">${prefix}</span>
+        <span class="q-name">${t ? (t.number ? `[${t.number}] ${t.name}` : t.name) : '(不明)'}</span>
+        <div class="q-actions">
+          <button class="q-btn" onclick="moveUp(${i},${qi})" title="上へ">↑</button>
+          <button class="q-btn" onclick="moveDown(${i},${qi})" title="下へ">↓</button>
+          <button class="q-btn del" onclick="removeFromQueue(${i},${qi})" title="削除">✕</button>
+        </div>
+      </div>`;
+    }).join('') || '<div class="empty-state" style="padding:12px">キューが空です</div>';
+
+    // このコートのキューに既に入っているIDセット
+    const inQueue = new Set(court.queue.map(id => Number(id)));
+    // 他コートにも登録済みのIDセット（重複登録を警告表示用）
+    const inOtherCourts = new Set();
+    state.courts.forEach((c, ci) => {
+      if (ci !== i) c.queue.forEach(id => inOtherCourts.add(Number(id)));
+    });
+
+    // 未登録チームのみ選択肢に表示
+    const availableTeams = state.teams.filter(t => !inQueue.has(Number(t.id)));
+    const teamOptions = availableTeams.map(t => {
+      const warn = inOtherCourts.has(Number(t.id)) ? '（他コート）' : '';
+      return `<option value="${t.id}">${t.number ? `[${t.number}] ` : ''}${t.name}${warn}</option>`;
+    }).join('');
+
+    // 進行ボタンのラベル決定
+    let advLabel = '次のチームへ進む';
+    let advDisabled = !canAdvance;
+    if (court.queue.length === 0) {
+      advLabel = 'チームを追加してください';
+      advDisabled = true;
+    } else if (!canAdvance) {
+      advLabel = 'すべての競技が終了しました';
+    }
+
+    container.innerHTML += `
+      <div class="court-admin-card">
+        <div class="court-admin-header">
+          <div class="court-admin-name">COURT ${i + 1}</div>
+          <span style="font-size:11px;color:var(--text-sub);background:#ffffff;padding:4px 10px;border-radius:20px;border:1px solid var(--border);font-weight:600">${court.queue.length}チーム</span>
+        </div>
+        <div class="queue-full-list">${qItems}</div>
+        <div class="queue-add">
+          <select id="queue-add-${i}">
+            <option value="">${availableTeams.length > 0 ? `チームを追加… (残り${availableTeams.length}件)` : '追加できるチームがありません'}</option>
+            ${teamOptions}
+          </select>
+          <button class="btn sm" onclick="addToQueue(${i})" ${availableTeams.length === 0 ? 'disabled' : ''}>追加</button>
+        </div>
+        <button class="advance-btn" onclick="advance(${i})" ${advDisabled ? 'disabled' : ''}>
+          ${advLabel}
+        </button>
+      </div>`;
+  }
+}
+
+// ===== INIT =====
+loadLocal();  // まずローカルで即時表示
+document.getElementById('court-count-display').textContent = state.courtCount;
+
+// 運営モードでない場合、管理タブ関連UIを制限
+if (!isAdmin) {
+  // 初期表示を観覧タブに固定（admin ページへのアクセスもブロック）
+  window.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('page-admin')?.classList.remove('active');
+    document.getElementById('page-viewer')?.classList.add('active');
+  });
+}
+
+// Request notification permission on load
+if ('Notification' in window && Notification.permission === 'default') {
+  Notification.requestPermission();
+}
+
+render();
+
+// Firestoreリアルタイム同期開始
+startRealtimeSync();
+
+// HTMLのonclickから呼べるよう、関数をwindowに公開
+window.showPage = showPage;
+window.addTeam = addTeam;
+window.removeTeam = removeTeam;
+window.changeCourts = changeCourts;
+window.advance = advance;
+window.addToQueue = addToQueue;
+window.removeFromQueue = removeFromQueue;
+window.moveUp = moveUp;
+window.moveDown = moveDown;
+window.addWatch = addWatch;
+window.removeWatch = removeWatch;
+window.switchRegTab = switchRegTab;
+window.handleDrop = handleDrop;
+window.handleExcelFile = handleExcelFile;
+window.confirmImport = confirmImport;
+window.cancelImport = cancelImport;
+
+// Auto-refresh viewer every 5 seconds (リアルタイム同期のバックアップ)
+setInterval(() => {
+  if (document.getElementById('page-viewer').classList.contains('active')) {
+    renderViewerCourts();
+    renderWatchedList();
+  }
+}, 5000);
+</script>
+</body>
+</html>
